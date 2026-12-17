@@ -1,6 +1,6 @@
 // Work Orders app: keeps the app opening fast (even with weak signal) and
 // receives screenshots from Android's Share menu.
-const VERSION = 'wo-v5';
+const VERSION = 'wo-v6';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/logo.png'];
 
@@ -36,7 +36,9 @@ self.addEventListener('fetch', e => {
 
   // The app's own files: use the network when there is one, the saved copy when there isn't.
   if (e.request.method === 'GET' && url.origin === location.origin) {
-    e.respondWith(fetch(e.request).then(res => {
+    // Always ask GitHub for the newest copy (skip the phone's 10-minute saved copy),
+    // so app updates show up the next time it opens.
+    e.respondWith(fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }).then(res => {
       if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); }
       return res;
     }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('index.html'))));
