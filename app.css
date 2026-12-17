@@ -318,3 +318,5 @@ html:not(.gold) #toast .t-act { color: #93C5FD; }
 html.dark .note-in { border-color: #2A3140; }
 /* White text on green and red buttons in every theme */
 .btn.green, .btn.danger { color: #fff; text-shadow: none !important; }
+.ph-title { margin: 0 !important; }
+.ph-row { margin: 0 0 12px; }

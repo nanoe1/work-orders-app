@@ -587,7 +587,7 @@
         field('Serial #', j.serial),
         field('Problem description', j.description)),
       j.wo ? notesBox(j) : null,
-      h('div', { class: 'sect' }, h('h3', { text: 'Job photos' }), photosBox),
+      h('div', { class: 'sect' }, photosBox),
     ];
     var payBtn = h('button', { class: 'btn' + (paid ? ' ghost' : ' green') },
       icon(paid ? 'undo' : 'check'), paid ? 'Move back to unpaid' : 'Mark as paid');
@@ -658,20 +658,17 @@
     var photos = [];
     function paint() {
       clear(box);
-      ['before', 'after'].forEach(function (kind) {
-        var list = photos.filter(function (p) { return kind === 'after' ? p.kind === 'after' : p.kind !== 'after'; });
-        var input = h('input', { type: 'file', accept: 'image/*', multiple: true, class: 'hidden' });
-        input.addEventListener('change', function () {
-          var files = Array.prototype.slice.call(input.files);
-          input.value = '';
-          addPhotos(j, kind, files, photos, paint);
-        });
-        box.appendChild(h('div', { class: 'ph-row' },
-          h('b', { text: kind === 'after' ? 'After' : 'Before' }),
-          h('button', { class: 'ph-add', onclick: function () { input.click(); } }, icon('camera'), 'Add'), input));
-        if (!list.length) box.appendChild(h('p', { class: 'ph-none', text: 'None yet.' }));
-        else box.appendChild(h('div', { class: 'grid' }, list.map(function (p) { return thumb(j, p, photos, paint); })));
+      var input = h('input', { type: 'file', accept: 'image/*', multiple: true, class: 'hidden' });
+      input.addEventListener('change', function () {
+        var files = Array.prototype.slice.call(input.files);
+        input.value = '';
+        addPhotos(j, 'photo', files, photos, paint);
       });
+      box.appendChild(h('div', { class: 'ph-row' },
+        h('h3', { class: 'ph-title', text: 'Photos' + (photos.length ? ' (' + photos.length + ')' : '') }),
+        h('button', { class: 'ph-add', onclick: function () { input.click(); } }, icon('camera'), 'Add'), input));
+      if (!photos.length) box.appendChild(h('p', { class: 'ph-none', text: 'No photos yet. Tap Add to take one or pick from your library.' }));
+      else box.appendChild(h('div', { class: 'grid' }, photos.map(function (p) { return thumb(j, p, photos, paint); })));
     }
     api('photos', { wo: j.wo }).then(function (list) { photos = Array.isArray(list) ? list : []; paint(); },
       function (err) { clear(box); box.appendChild(h('p', { class: 'ph-none', text: err.message })); paint(); });
