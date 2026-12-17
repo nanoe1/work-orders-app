@@ -130,6 +130,34 @@
   }
 
   // ------------------------------------------------------- connect
+  var IS_IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function isInstalled() {
+    return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  }
+  /** The same link the sheet's QR code holds, so it can be pasted into the installed app. */
+  function connectLink() {
+    var code = btoa(unescape(encodeURIComponent(JSON.stringify({ u: cfg.url, k: cfg.key }))))
+      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return location.origin + location.pathname + '#connect=' + code;
+  }
+  function copyConnectLink() {
+    var link = connectLink();
+    var done = function () { toast('Link copied. Now add the app to your Home Screen.'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(done, function () { window.prompt('Copy this link:', link); });
+    } else { window.prompt('Copy this link:', link); }
+  }
+  function iosSteps() {
+    return h('div', { class: 'sect', style: 'margin-top:10px' },
+      h('h3', { text: 'iPhone: finish installing' }),
+      h('ol', { class: 'steps', style: 'margin:0 0 12px' },
+        h('li', null, 'Tap ', h('b', { text: 'Copy connect link' }), ' below.'),
+        h('li', null, 'Tap Safari\'s Share button, then ', h('b', { text: 'Add to Home Screen' }), '.'),
+        h('li', null, 'Open Work Orders from your Home Screen, paste the link, and tap ', h('b', { text: 'Connect' }), '.')),
+      h('button', { class: 'btn', onclick: copyConnectLink }, 'Copy connect link'));
+  }
+
   function parseConnect(s) {
     s = String(s || '').trim();
     var m = s.match(/connect=([A-Za-z0-9_-]+)/);
@@ -167,6 +195,8 @@
         h('li', { text: 'Open your Work Orders sheet on a computer.' }),
         h('li', null, 'Click ', h('b', { text: 'Work Orders' }), ' > ', h('b', { text: 'Connect phone app' }), '.'),
         h('li', { text: 'Scan the QR code with this phone, or paste the link below.' })),
+      IS_IOS && isInstalled() ? h('p', { class: 'note', style: 'margin:-8px 0 14px',
+        text: 'On iPhone, paste the connect link here. Scanning opens Safari instead of this app.' }) : null,
       h('div', { class: 'paste' }, input,
         h('button', { class: 'btn', text: 'Connect', onclick: function () {
           var c = parseConnect(input.value);
@@ -232,6 +262,7 @@
       $list.appendChild(h('div', { class: 'banner info' }, icon('download'), 'Install this app on your phone',
         h('button', { text: 'Install', onclick: doInstall })));
     }
+    if (IS_IOS && !isInstalled() && cfg) $list.appendChild(iosSteps());
     var flagged = data ? data.unpaid.filter(function (j) { return j.review; }).length : 0;
     if (tab === 'unpaid' && flagged) {
       $list.appendChild(h('div', { class: 'banner' }, flagged + (flagged === 1 ? ' job needs' : ' jobs need') + ' review',
@@ -587,8 +618,8 @@
         h('div', { class: 'kv' }, h('span', { text: 'Last updated' }), h('span', { text: data && data.at ? ago(data.at) : 'Never' }))),
       standalone ? null : h('div', { class: 'sect' }, h('h3', { text: 'Install the app' }),
         installEvt ? h('button', { class: 'row-btn', onclick: doInstall }, icon('download'), 'Install Work Orders')
-          : h('p', { class: 'note', text: isIOS ? 'In Safari, tap the Share button, then Add to Home Screen.'
-            : 'In Chrome, tap the menu (three dots), then Install app or Add to Home screen.' })),
+          : isIOS ? iosSteps()
+          : h('p', { class: 'note', text: 'In Chrome, tap the menu (three dots), then Install app or Add to Home screen.' })),
       h('div', { class: 'sect' }, h('h3', { text: 'This phone' }),
         h('button', { class: 'row-btn', onclick: function () { closePanel(); refresh(); } }, icon('refresh'), 'Refresh jobs'),
         h('button', { class: 'row-btn red', onclick: function () {
