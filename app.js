@@ -106,7 +106,7 @@
 
   var cfg = load('wo.cfg', null);          // { url, key, sheet, email }
   var data = load('wo.jobs', null);        // { unpaid, paid, at }
-  var tab = 'unpaid';
+  var tab = 'dash';
   var query = '';
   var loading = false;
   var installEvt = null;
@@ -239,12 +239,12 @@
       h('button', { class: 'icon-btn' + (loading ? ' spin' : ''), 'aria-label': 'Refresh', onclick: refresh }, icon('refresh')),
       h('button', { class: 'icon-btn', 'aria-label': 'Settings', onclick: openSettings }, icon('gear'))));
     $bar.appendChild(h('div', { class: 'tabs' },
+      h('button', { class: 'tab' + (tab === 'dash' ? ' on' : ''), onclick: function () { tab = 'dash'; paintBar(); paintList(); } },
+        'Dashboard'),
       h('button', { class: 'tab' + (tab === 'unpaid' ? ' on' : ''), onclick: function () { tab = 'unpaid'; paintBar(); paintList(); } },
         'Unpaid', h('span', { class: 'n', text: un })),
       h('button', { class: 'tab' + (tab === 'paid' ? ' on' : ''), onclick: function () { tab = 'paid'; paintBar(); paintList(); } },
-        'Paid', h('span', { class: 'n', text: pd })),
-      h('button', { class: 'tab' + (tab === 'dash' ? ' on' : ''), onclick: function () { tab = 'dash'; paintBar(); paintList(); } },
-        'Dashboard')));
+        'Paid', h('span', { class: 'n', text: pd }))));
   }
 
   function matches(j, q) {

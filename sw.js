@@ -1,6 +1,6 @@
 // Work Orders app: keeps the app opening fast (even with weak signal) and
 // receives screenshots from Android's Share menu.
-const VERSION = 'wo-v6';
+const VERSION = 'wo-v7';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/logo.png'];
 
