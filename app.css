@@ -118,7 +118,7 @@ svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width:
 .pick { display: flex; flex-direction: column; align-items: center; gap: 6px; border: 2px dashed #94A3B8; border-radius: 14px;
   background: #fff; padding: 26px 16px; font-size: 16.5px; font-weight: 750; color: var(--ink); text-align: center; width: 100%; }
 .pick span { font-size: 13px; font-weight: 400; color: var(--muted); }
-.up { display: flex; align-items: center; gap: 12px; background: #fff; border-radius: 12px; padding: 8px; margin-top: 8px;
+.up { display: flex; align-items: center; gap: 12px; background: var(--card); border-radius: 12px; padding: 8px; margin-top: 8px;
   box-shadow: 0 1px 2px rgba(15,23,42,.06); }
 .up img { width: 50px; height: 50px; object-fit: cover; border-radius: 8px; background: #E2E8F0; flex: none; }
 .up .m { flex: 1; min-width: 0; }
@@ -331,3 +331,29 @@ html.gold .m-num { background: linear-gradient(180deg, #F3DB86 0%, #D4AF37 50%, 
 .m-pills button { padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--muted); }
 .m-pills button.on { background: var(--accent-bg); color: var(--accent-ink); }
 .m-fine { font-size: 12px; color: var(--muted); margin: 4px 0 0; text-align: center; }
+
+/* Upload modes + pay sheet */
+.up-modes { margin-bottom: 12px; }
+.pr { display: flex; align-items: center; gap: 12px; background: var(--card); border-radius: 12px; padding: 10px 12px; margin-top: 8px;
+  box-shadow: 0 1px 2px rgba(15,23,42,.06); }
+html.dark .pr { box-shadow: none; border: 1px solid #1A1F2B; }
+.pr.off { opacity: .55; }
+.pr-cb { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }
+.pr-main { flex: 1; min-width: 0; }
+.pr-top { display: flex; gap: 8px; align-items: baseline; }
+.pr-top b { color: var(--ink); font-size: 15px; }
+.pr-top span { font-size: 12.5px; color: var(--muted); }
+.pr-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr-check { font-size: 12px; font-weight: 700; color: var(--amber); margin-top: 3px; }
+.pr-money { display: flex; align-items: center; gap: 2px; font-weight: 800; color: var(--ink); flex: none; }
+.pr-amt { width: 82px; border: 1px solid #CBD5E1; border-radius: 9px; padding: 7px 8px; font: inherit; font-weight: 750; text-align: right;
+  color: var(--ink); background: var(--card); }
+html.dark .pr-amt, html.dark .pay-in { border-color: #2A3140; }
+.pay-row { display: flex; align-items: center; gap: 8px; }
+.pay-cur { font-size: 22px; font-weight: 800; color: var(--ink); }
+.pay-in { flex: 1; min-width: 0; border: 1px solid #CBD5E1; border-radius: 12px; padding: 11px 12px; font: inherit; font-size: 18px;
+  font-weight: 750; color: var(--ink); background: var(--card); outline: none; }
+.pay-in:focus, .pr-amt:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); outline: none; }
+.m-upload { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 14px; padding: 12px;
+  border-radius: 12px; background: var(--accent-soft); color: var(--accent-soft-ink); font-weight: 750; font-size: 14px; }
+.m-upload svg { width: 18px; height: 18px; }

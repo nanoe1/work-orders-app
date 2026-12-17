@@ -492,21 +492,22 @@
   /** Profit earned from paid jobs (NTE x your % from the sheet), by month / year / all time. */
   function moneyBox(now) {
     var all = data.unpaid.concat(data.paid);
-    var share = function (j) { return typeof j.nte === 'number' ? j.nte * (data.share || 0) : null; };
+    var share = function (j) { return typeof j.pay === 'number' ? j.pay : null; };
+    var when = function (j) { return j.payDate || j.start; };
     var sum = function (list) { return list.reduce(function (t, j) { return t + (share(j) || 0); }, 0); };
-    var noNte = all.filter(function (j) { return j.wo && share(j) === null; }).length;
-    var paidJobs = data.paid.filter(function (j) { return j.start; });
+    var noNte = data.paid.filter(function (j) { return j.wo && share(j) === null; }).length;
+    var paidJobs = data.paid.filter(function (j) { return when(j); });
     var period = load('wo.moneyPeriod', 'month');
     var from = period === 'month' ? new Date(now.getFullYear(), now.getMonth(), 1)
       : period === 'year' ? new Date(now.getFullYear(), 0, 1) : new Date(0);
-    var earned = sum(paidJobs.filter(function (j) { return new Date(j.start) >= from; }));
+    var earned = sum(paidJobs.filter(function (j) { return new Date(when(j)) >= from; }));
     var periodText = period === 'month'
       ? ['January','February','March','April','May','June','July','August','September','October','November','December'][now.getMonth()] + ' ' + now.getFullYear()
       : period === 'year' ? String(now.getFullYear()) : 'All time';
 
     var months = [];
     for (var i = 5; i >= 0; i--) months.push({ m: new Date(now.getFullYear(), now.getMonth() - i, 1), v: 0 });
-    paidJobs.forEach(function (j) { var d = new Date(j.start); months.forEach(function (x) {
+    paidJobs.forEach(function (j) { var d = new Date(when(j)); months.forEach(function (x) {
       if (d.getFullYear() === x.m.getFullYear() && d.getMonth() === x.m.getMonth()) x.v += share(j) || 0; }); });
     var max = Math.max(1, Math.max.apply(null, months.map(function (x) { return x.v; })));
     var W = 320, H = 110, gap = 14, bw = (W - gap * 7) / 6;
@@ -530,7 +531,8 @@
       h('div', { class: 'm-hero' }, h('div', { class: 'm-label', text: 'PROFIT EARNED' }), num,
         h('div', { class: 'm-period', text: periodText }), pills),
       h('div', { class: 'm-label', style: 'margin:16px 0 2px', text: 'PROFIT BY MONTH' }), chart,
-      noNte ? h('p', { class: 'm-fine', text: noNte + (noNte === 1 ? ' job' : ' jobs') + ' without an NTE ' + (noNte === 1 ? 'isn\'t' : 'aren\'t') + ' included.' }) : null);
+      noNte ? h('p', { class: 'm-fine', text: noNte + (noNte === 1 ? ' paid job has' : ' paid jobs have') + ' no pay amount yet.' }) : null,
+      h('button', { class: 'm-upload', onclick: function () { openPaySheet(null); } }, icon('upload'), 'Upload pay sheet'));
   }
 
   function card(j) {
@@ -635,6 +637,7 @@
         field('Serial #', j.serial),
         field('Problem description', j.description)),
       j.wo ? notesBox(j) : null,
+      j.wo && load('wo.money', false) ? payBox(j) : null,
       h('div', { class: 'sect' }, photosBox),
     ];
     var payBtn = h('button', { class: 'btn' + (paid ? ' ghost' : ' green') },
@@ -658,6 +661,27 @@
         save('wo.jobs', data);
       }
     });
+  }
+
+  function payBox(j) {
+    var inp = h('input', { class: 'pay-in', type: 'text', inputmode: 'decimal', placeholder: '0.00',
+      value: typeof j.pay === 'number' ? j.pay.toFixed(2) : '' });
+    var status = h('span', { class: 'note-st' });
+    var btn = h('button', { class: 'note-save', text: 'Save' });
+    var val = function () { var v = parseFloat(inp.value.replace(/[^0-9.]/g, '')); return isFinite(v) ? Math.round(v * 100) / 100 : null; };
+    var sync = function () { btn.disabled = val() === (typeof j.pay === 'number' ? j.pay : null); };
+    inp.addEventListener('input', function () { status.textContent = ''; sync(); });
+    btn.onclick = function () {
+      var v = val(); btn.disabled = true; btn.textContent = 'Saving...';
+      api('setPay', { wo: j.wo, pay: v }).then(function () {
+        j.pay = v === null ? '' : v; save('wo.jobs', data);
+        btn.textContent = 'Save'; status.textContent = v === null ? 'Removed' : 'Saved';
+        try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) {}
+      }, function (err) { btn.textContent = 'Save'; sync(); toast(/Unknown request/.test(err.message) ? 'Pay needs the newest sheet script.' : err.message, true); });
+    };
+    sync();
+    return h('div', { class: 'sect' }, h('h3', { text: 'Pay received' }),
+      h('div', { class: 'pay-row' }, h('span', { class: 'pay-cur', text: '$' }), inp, btn), h('div', { style: 'margin-top:6px' }, status));
   }
 
   function notesBox(j) {
@@ -909,6 +933,7 @@
     }
 
     var body = [
+      uploadModes('wo', function () { openPaySheet(items.length ? items[0].f : null); }),
       h('button', { class: 'pick', onclick: function () { input.click(); } }, icon('camera'), 'Add screenshots',
         h('span', { text: 'Take a photo or pick from your library' })),
       input, $items, $result,
@@ -918,6 +943,125 @@
     paintGo();
     openPanel('Add screenshots', body, goBtn);
     if (!initial.length) setTimeout(function () { input.click(); }, 250);
+  }
+
+  function uploadModes(current, toOther) {
+    return h('div', { class: 'seg up-modes' },
+      h('button', { class: current === 'wo' ? 'on' : '', onclick: current === 'wo' ? null : toOther }, 'Work orders'),
+      h('button', { class: current === 'pay' ? 'on' : '', onclick: current === 'pay' ? null : toOther }, 'Pay sheet'));
+  }
+
+  // ------------------------------------------------------- pay sheet
+  /** Upload a pay-sheet screenshot, check what was read, then apply it to the sheet. */
+  function openPaySheet(startFile) {
+    var file = null, rows = null, source = '', busy = false, done = false;
+    var input = h('input', { type: 'file', accept: 'image/*', class: 'hidden' });
+    var $pick = h('div'), $body = h('div');
+    var goBtn = h('button', { class: 'btn' });
+
+    input.addEventListener('change', function () { if (input.files[0]) setFile(input.files[0]); input.value = ''; });
+    function setFile(f) { file = f; rows = null; done = false; paint(); }
+
+    function paint() {
+      clear($pick); clear($body); clear(goBtn);
+      if (!rows) {
+        $pick.appendChild(file
+          ? h('div', { class: 'up' }, h('img', { src: URL.createObjectURL(file), alt: '' }),
+              h('div', { class: 'm' }, h('div', { class: 'nm', text: file.name || 'Pay sheet' }), h('div', { class: 'sz', text: mb(file.size) })),
+              h('button', { class: 'rm', 'aria-label': 'Choose another', onclick: function () { input.click(); } }, icon('refresh')))
+          : h('button', { class: 'pick', onclick: function () { input.click(); } }, icon('camera'), 'Choose pay sheet',
+              h('span', { text: 'The screenshot showing your pay for each work order' })));
+        $body.appendChild(h('p', { class: 'note', style: 'margin-top:14px',
+          text: 'Nothing changes in your sheet until you check what was read and tap Apply.' }));
+        goBtn.disabled = !file || busy;
+        add(goBtn, [icon('search'), busy ? 'Reading pay sheet...' : 'Read pay sheet']);
+        goBtn.onclick = read;
+        return;
+      }
+      if (done) return;
+      var found = rows.filter(function (r) { return r.found; }).length;
+      $body.appendChild(h('div', { class: 'banner info' }, 'Found ' + rows.length + ' work orders' +
+        (found < rows.length ? ' (' + (rows.length - found) + ' not in your sheet)' : '') + '. Check the amounts, then tap Apply.'));
+      if (rows.some(function (r) { return r.check; }) || rows.unsure) {
+        $body.appendChild(h('div', { class: 'banner' }, 'Some amounts were hard to read. They\'re marked "Double-check."'));
+      }
+      rows.forEach(function (r) { $body.appendChild(payRow(r)); });
+      var n = rows.filter(function (r) { return r.on; }).length;
+      goBtn.disabled = busy || !n;
+      add(goBtn, [icon('check'), busy ? 'Applying...' : 'Apply (' + n + ')']);
+      goBtn.onclick = apply;
+    }
+
+    function payRow(r) {
+      var cb = h('input', { type: 'checkbox', class: 'pr-cb' });
+      cb.checked = !!r.on; cb.disabled = !r.found;
+      cb.onchange = function () { r.on = cb.checked; paint(); };
+      var right;
+      if (r.status === 'Concession') right = h('span', { class: 'pill Unpaid', text: 'Concession' });
+      else {
+        var amt = h('input', { class: 'pr-amt', type: 'text', inputmode: 'decimal', placeholder: '0.00',
+          value: typeof r.amount === 'number' ? r.amount.toFixed(2) : '' });
+        amt.disabled = !r.found;
+        amt.addEventListener('change', function () {
+          var v = parseFloat(amt.value.replace(/[^0-9.]/g, ''));
+          r.amount = isFinite(v) ? Math.round(v * 100) / 100 : '';
+          r.check = false;
+          if (r.amount !== '') { r.status = 'Paid'; r.on = r.found; }
+          paint();
+        });
+        right = h('div', { class: 'pr-money' }, h('span', { text: '$' }), amt);
+      }
+      return h('div', { class: 'pr' + (r.found ? '' : ' off') },
+        cb,
+        h('div', { class: 'pr-main' },
+          h('div', { class: 'pr-top' }, h('b', { text: r.wo }), r.date ? h('span', { text: fmtShort(r.date + 'T12:00:00') }) : null),
+          h('div', { class: 'pr-sub', text: r.found ? (r.store || 'In your sheet') + (r.payment === 'Paid' ? ' · already paid' : '')
+            : 'Not in your sheet (won\'t count)' }),
+          r.check ? h('div', { class: 'pr-check', text: 'Double-check amount' }) : null),
+        right);
+    }
+
+    function read() {
+      if (!file || busy) return;
+      busy = true; paint();
+      prepare(file, 3000, 0.9, false).then(function (x) {
+        return api('paySheetRead', { name: x.name, type: x.type, data: x.data });
+      }).then(function (res) {
+        busy = false; source = res.source || '';
+        rows = res.rows.map(function (r) {
+          r.on = r.found && ((r.status === 'Paid' && typeof r.amount === 'number') || r.status === 'Concession');
+          return r;
+        });
+        rows.unsure = res.unsure;
+        paint();
+      }, function (err) {
+        busy = false; paint();
+        toast(/Unknown request/.test(err.message) ? 'Pay sheets need the newest sheet script.' : err.message, true);
+      });
+    }
+
+    function apply() {
+      var pick = rows.filter(function (r) { return r.on; }).map(function (r) {
+        return { wo: r.wo, amount: r.amount, date: r.date, status: r.status };
+      });
+      if (!pick.length || busy) return;
+      busy = true; paint();
+      api('payApply', { rows: pick, source: source }).then(function (res) {
+        busy = false; done = true; clear($body); clear($pick); clear(goBtn);
+        celebrate('Pay recorded');
+        $body.appendChild(h('div', { class: 'sect', style: 'margin-top:4px' }, h('h3', { text: 'Pay sheet applied' }),
+          h('div', { class: 'stats' },
+            [['Pay recorded', res.recorded], ['Marked paid', res.markedPaid], ['Concessions', res.concessions]].map(function (x) {
+              return h('div', { class: 'stat' }, h('b', { text: x[1] }), h('small', { text: x[0] }));
+            })),
+          h('p', { class: 'note', style: 'margin-top:12px', text: 'Marked something paid by mistake? Open it from the Paid tab and tap Move back to unpaid.' })));
+        add(goBtn, [icon('check'), 'Done']); goBtn.disabled = false; goBtn.onclick = function () { closePanel(); };
+        refresh();
+      }, function (err) { busy = false; paint(); toast(err.message, true); });
+    }
+
+    openPanel('Add screenshots', [uploadModes('pay', function () { openUpload(file ? [file] : []); }), input, $pick, $body], goBtn);
+    if (startFile) setFile(startFile); else { paint(); setTimeout(function () { input.click(); }, 250); }
   }
 
   function segPick(options, get, set) {
@@ -949,7 +1093,7 @@
       h('div', { class: 'sect' }, h('h3', { text: 'Show earnings' }), segPick([['on', 'On'], ['off', 'Off']],
         function () { return load('wo.money', false) ? 'on' : 'off'; },
         function (v) { save('wo.money', v === 'on'); countedAt = 0; paintList(); }),
-        h('p', { class: 'note', style: 'margin-top:10px', text: 'Shows your profit earned at the top of the Dashboard, using the NTE and the % in your own sheet. Off keeps your pay private.' })),
+        h('p', { class: 'note', style: 'margin-top:10px', text: 'Shows your profit earned at the top of the Dashboard, from the pay you record on each job or from your pay sheets. Off keeps your pay private.' })),
       h('div', { class: 'sect' }, h('h3', { text: 'Swipe to mark paid' }), segPick([['on', 'On'], ['off', 'Off']],
         function () { return load('wo.swipe', true) ? 'on' : 'off'; },
         function (v) { save('wo.swipe', v === 'on'); paintList(); }),
