@@ -23,6 +23,9 @@
     undo: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/>',
     upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/>',
     download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/>',
+    grid: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    paid: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/>',
     unlink: '<path d="M18.8 13.4l1.4-1.4a5 5 0 0 0-7.1-7.1l-1.4 1.4"/><path d="M5.2 10.6L3.8 12a5 5 0 0 0 7.1 7.1l1.4-1.4"/><path d="M8 2v3M2 8h3M16 22v-3M22 16h-3"/>',
   };
   function icon(name) {
@@ -54,11 +57,26 @@
   function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
 
   var toastTimer;
-  function toast(msg, isErr) {
-    $toast.textContent = msg;
-    $toast.className = 'show' + (isErr ? ' err' : '');
+  function toast(msg, isErr, action) {
+    clear($toast);
+    add($toast, h('span', { text: msg }));
+    if (action) add($toast, h('button', { class: 't-act', text: action.label, onclick: function () {
+      $toast.className = ''; action.fn();
+    } }));
+    $toast.className = 'show' + (isErr ? ' err' : '') + (action ? ' act' : '');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { $toast.className = ''; }, isErr ? 4200 : 2400);
+    toastTimer = setTimeout(function () { $toast.className = ''; }, action ? 5000 : isErr ? 4200 : 2400);
+  }
+
+  /** Big check mark + a short buzz, for good news like "Marked paid". */
+  function celebrate(text) {
+    try { if (navigator.vibrate) navigator.vibrate(35); } catch (e) {}
+    var el = h('div', { class: 'done' }, h('div', { class: 'done-box' }));
+    el.firstChild.innerHTML = '<svg viewBox="0 0 52 52"><circle class="dc" cx="26" cy="26" r="23"/><path class="dk" d="M15 27l7 7 15-16"/></svg>';
+    el.firstChild.appendChild(h('div', { class: 'done-t', text: text }));
+    document.body.appendChild(el);
+    setTimeout(function () { el.classList.add('out'); }, 900);
+    setTimeout(function () { el.remove(); }, 1250);
   }
 
   function confirmBox(title, text, okLabel, danger) {
@@ -119,7 +137,9 @@
   // ------------------------------------------------------- appearance
   var darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   function theme() { return load('wo.theme', 'system'); }
+  function accent() { return load('wo.accent', 'gold'); }
   function applyTheme() {
+    document.documentElement.classList.toggle('gold', accent() === 'gold');
     var t = theme();
     var dark = t === 'dark' || (t === 'system' && darkQuery && darkQuery.matches);
     document.documentElement.classList.toggle('dark', !!dark);
@@ -227,6 +247,7 @@
   function refresh() {
     if (!cfg || loading) return;
     loading = true; paintBar();
+    if (!data) paintList();   // show the loading shimmer right away
     api('jobs').then(function (d) {
       data = { unpaid: d.unpaid || [], paid: d.paid || [], at: Date.now() };
       save('wo.jobs', data);
@@ -235,35 +256,79 @@
   }
 
   var $bar, $list;
+  var $nav, $ptr;
   function renderHome() {
     clear($app);
     $bar = h('div', { class: 'bar' });
+    $ptr = h('div', { class: 'ptr' }, icon('refresh'));
     $list = h('div', { class: 'wrap' });
+    $nav = h('nav', { class: 'nav' });
     $app.appendChild($bar);
+    $app.appendChild($ptr);
     $app.appendChild($list);
     $app.appendChild(h('button', { class: 'fab', onclick: function () { openUpload([]); } }, icon('plus'), 'Add screenshots'));
+    $app.appendChild($nav);
     paintBar();
     paintList();
+  }
+
+  function setTab(t) {
+    if (tab === t) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    tab = t; paintBar();
+    $list.classList.remove('fade'); void $list.offsetWidth; $list.classList.add('fade');
+    paintList(); window.scrollTo(0, 0);
   }
 
   function paintBar() {
     if (!$bar) return;
     clear($bar);
-    var un = data ? data.unpaid.length : 0, pd = data ? data.paid.length : 0;
     $bar.appendChild(h('div', { class: 'bar-row' },
+      accent() === 'gold' ? h('img', { class: 'bar-logo', src: 'icons/logo.png', alt: '' }) : null,
       h('div', { style: 'flex:1;min-width:0' },
-        h('h1', { text: 'Work Orders' }),
+        h('h1', { text: tab === 'unpaid' ? 'Unpaid' : tab === 'paid' ? 'Paid' : 'Work Orders' }),
         h('div', { class: 'sub', text: todayText() })),
-      h('button', { class: 'icon-btn' + (loading ? ' spin' : ''), 'aria-label': 'Refresh', onclick: refresh }, icon('refresh')),
-      h('button', { class: 'icon-btn', 'aria-label': 'Settings', onclick: openSettings }, icon('gear'))));
-    $bar.appendChild(h('div', { class: 'tabs' },
-      h('button', { class: 'tab' + (tab === 'dash' ? ' on' : ''), onclick: function () { tab = 'dash'; paintBar(); paintList(); } },
-        'Dashboard'),
-      h('button', { class: 'tab' + (tab === 'unpaid' ? ' on' : ''), onclick: function () { tab = 'unpaid'; paintBar(); paintList(); } },
-        'Unpaid', h('span', { class: 'n', text: un })),
-      h('button', { class: 'tab' + (tab === 'paid' ? ' on' : ''), onclick: function () { tab = 'paid'; paintBar(); paintList(); } },
-        'Paid', h('span', { class: 'n', text: pd }))));
+      h('button', { class: 'icon-btn' + (loading ? ' spin' : ''), 'aria-label': 'Refresh', onclick: refresh }, icon('refresh'))));
+    paintNav();
   }
+
+  function paintNav() {
+    if (!$nav) return;
+    clear($nav);
+    var un = data ? data.unpaid.length : 0;
+    var item = function (key, label, ic, badge, fn) {
+      return h('button', { class: 'nav-i' + (tab === key ? ' on' : ''), onclick: fn || function () { setTab(key); } },
+        h('span', { class: 'nav-ic' }, icon(ic), badge ? h('span', { class: 'nav-b', text: badge > 99 ? '99+' : badge }) : null),
+        h('span', { class: 'nav-l', text: label }));
+    };
+    add($nav, [item('dash', 'Dashboard', 'grid'), item('unpaid', 'Unpaid', 'clock', un), item('paid', 'Paid', 'paid'),
+      item('settings', 'Settings', 'gear', 0, openSettings)]);
+  }
+
+  // Pull down from the top of the list to refresh
+  (function () {
+    var y0 = null, dy = 0, armed = false;
+    window.addEventListener('touchstart', function (e) {
+      if (!$ptr || !$ptr.isConnected || $over.className === 'open' || window.scrollY > 0) { y0 = null; return; }
+      y0 = e.touches[0].clientY; dy = 0; armed = false;
+    }, { passive: true });
+    window.addEventListener('touchmove', function (e) {
+      if (y0 === null) return;
+      dy = Math.max(0, e.touches[0].clientY - y0);
+      if (window.scrollY > 0) dy = 0;
+      var pull = Math.min(dy * 0.5, 80);
+      armed = pull >= 60;
+      $ptr.style.transform = 'translate(-50%,' + (pull - 50) + 'px) rotate(' + pull * 4 + 'deg)';
+      $ptr.style.opacity = Math.min(1, pull / 50);
+      $ptr.classList.toggle('armed', armed);
+    }, { passive: true });
+    window.addEventListener('touchend', function () {
+      if (y0 === null) return;
+      y0 = null;
+      $ptr.style.transform = ''; $ptr.style.opacity = '';
+      $ptr.classList.remove('armed');
+      if (armed) { try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {} refresh(); }
+    }, { passive: true });
+  })();
 
   function matches(j, q) {
     if (!q) return true;
@@ -296,8 +361,8 @@
     function paintCards() {
       clear($cards);
       if (!data) {
-        $cards.appendChild(h('div', { class: 'empty' }, h('b', { text: loading ? 'Loading your jobs...' : 'No jobs loaded yet' }),
-          loading ? '' : 'Tap refresh at the top.'));
+        if (loading) return add($cards, skeletonCards(5));
+        $cards.appendChild(h('div', { class: 'empty' }, h('b', { text: 'No jobs loaded yet' }), 'Pull down or tap refresh.'));
         return;
       }
       var q = query.trim();
@@ -316,6 +381,28 @@
     paintCards();
   }
 
+  function skeletonCards(n) {
+    var out = [];
+    for (var i = 0; i < n; i++) out.push(h('div', { class: 'card sk-card' },
+      h('div', { class: 'sk', style: 'width:38%;height:15px' }), h('div', { class: 'sk', style: 'width:72%;height:14px;margin-top:9px' }),
+      h('div', { class: 'sk', style: 'width:55%;height:12px;margin-top:8px' }), h('div', { class: 'sk', style: 'width:85%;height:11px;margin-top:10px' })));
+    return out;
+  }
+
+  /** Numbers on the dashboard tiles roll up from 0 the first time new data shows. */
+  var countedAt = 0;
+  function countUp(el, to) {
+    if (!data || countedAt === data.at || !window.requestAnimationFrame) { el.textContent = to; return; }
+    var t0 = null, dur = 650;
+    el.textContent = '0';
+    requestAnimationFrame(function step(t) {
+      if (t0 === null) t0 = t;
+      var p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+      el.textContent = Math.round(to * e);
+      if (p < 1) requestAnimationFrame(step);
+    });
+  }
+
   // ------------------------------------------------------- dashboard
   function startOfWeek(d) {           // Monday 12:00 AM, like the sheet's dashboard
     var x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -324,7 +411,15 @@
   }
   function paintDash() {
     if (!data) {
-      $list.appendChild(h('div', { class: 'empty' }, h('b', { text: loading ? 'Loading your jobs...' : 'No jobs loaded yet' })));
+      if (loading) {
+        $list.appendChild(h('div', { class: 'tiles' }, [0, 1, 2, 3].map(function () {
+          return h('div', { class: 'tile sk-tile' }, h('div', { class: 'sk', style: 'width:60%;height:11px' }),
+            h('div', { class: 'sk', style: 'width:40%;height:28px;margin-top:10px' }), h('div', { class: 'sk', style: 'width:75%;height:11px;margin-top:10px' }));
+        })));
+        $list.appendChild(h('div', { class: 'sect' }, h('div', { class: 'sk', style: 'width:100%;height:150px' })));
+      } else {
+        $list.appendChild(h('div', { class: 'empty' }, h('b', { text: 'No jobs loaded yet' }), 'Pull down or tap refresh.'));
+      }
       return;
     }
     var all = data.unpaid.concat(data.paid).filter(function (j) { return j.wo; });
@@ -338,15 +433,17 @@
     var review = count(function (j) { return !!j.review; });
 
     var tile = function (label, value, sub, color, onTap) {
+      var num = h('div', { class: 't-num' });
+      countUp(num, value);
       return h(onTap ? 'button' : 'div', { class: 'tile', style: '--c:' + color, onclick: onTap || null },
-        h('div', { class: 't-label', text: label }), h('div', { class: 't-num', text: value }), h('div', { class: 't-sub', text: sub }));
+        h('div', { class: 't-label', text: label }), num, h('div', { class: 't-sub', text: sub }));
     };
     $list.appendChild(h('div', { class: 'tiles' },
-      tile('OPEN JOBS', data.unpaid.length, data.paid.length + ' paid jobs on file', '#3B82F6', function () { tab = 'unpaid'; paintBar(); paintList(); }),
+      tile('OPEN JOBS', data.unpaid.length, data.paid.length + ' paid jobs on file', 'var(--accent)', function () { setTab('unpaid'); }),
       tile('NEW THIS WEEK', newWeek, 'Since ' + MONTHS[weekStart.getMonth()] + ' ' + weekStart.getDate(), '#6366F1'),
       tile('THIS MONTH', newMonth, 'Jobs in ' + ['January','February','March','April','May','June','July','August','September','October','November','December'][now.getMonth()], '#10B981'),
       tile('NEEDS REVIEW', review, review ? 'Check the red rows' : 'All clear', review ? '#C5221F' : '#94A3B8',
-        review ? function () { tab = 'unpaid'; query = 'needs review'; paintBar(); paintList(); } : null)));
+        review ? function () { query = 'needs review'; setTab('unpaid'); } : null)));
 
     // Jobs per week, last 8 weeks
     var weeks = [];
@@ -384,10 +481,54 @@
           h('span', { class: 'pill ' + (j.payment === 'Paid' ? 'Paid' : 'Unpaid'), text: j.payment === 'Paid' ? 'Paid' : 'Unpaid' }));
       }) : h('p', { class: 'note', text: 'No jobs yet.' })));
     if (data.at) $list.appendChild(h('div', { class: 'stamp', text: 'Updated ' + ago(data.at) }));
+    countedAt = data.at;
   }
 
   function card(j) {
-    return h('button', { class: 'card' + (j.review ? ' flag' : ''), onclick: function () { openJob(j); } },
+    var el = cardInner(j);
+    if (tab !== 'unpaid' || !j.wo || !load('wo.swipe', true)) return el;
+    return swipeable(el, j);
+  }
+
+  function swipeable(el, j) {
+    var wrap = h('div', { class: 'swipe' }, h('div', { class: 'swipe-bg' }, icon('check'), 'Mark paid'), el);
+    var x0 = null, y0 = null, dx = 0, mode = null;
+    el.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; mode = null; el.style.transition = 'none'; }, { passive: true });
+    el.addEventListener('touchmove', function (e) {
+      if (x0 === null) return;
+      var mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
+      if (!mode) { if (Math.abs(mx) > 10 && Math.abs(mx) > Math.abs(my) * 1.4) mode = 'x'; else if (Math.abs(my) > 10) mode = 'y'; }
+      if (mode !== 'x') return;
+      dx = Math.max(0, mx);
+      el.style.transform = 'translateX(' + dx + 'px)';
+      wrap.classList.toggle('go', dx > el.offsetWidth * 0.38);
+    }, { passive: true });
+    el.addEventListener('touchend', function () {
+      if (x0 === null) return;
+      x0 = null; el.style.transition = '';
+      if (mode === 'x') { el._swiped = true; setTimeout(function () { el._swiped = false; }, 50); }
+      if (mode === 'x' && dx > el.offsetWidth * 0.38) {
+        el.style.transform = 'translateX(110%)';
+        setTimeout(function () {
+          wrap.classList.add('gone');
+          payJob(j, 'Paid').then(function () {
+            celebrate('Marked paid');
+            toast(j.wo + ' marked paid', false, { label: 'Undo', fn: function () {
+              payJob(j, 'Unpaid').then(function () { toast(j.wo + ' is back in Unpaid'); paintBar(); paintList(); },
+                function (err) { toast(err.message, true); });
+            } });
+            paintBar(); paintList();
+          }, function (err) {
+            toast(err.message, true); wrap.classList.remove('gone', 'go'); el.style.transform = '';
+          });
+        }, 180);
+      } else { el.style.transform = ''; wrap.classList.remove('go'); }
+    });
+    return wrap;
+  }
+
+  function cardInner(j) {
+    return h('button', { class: 'card' + (j.review ? ' flag' : ''), onclick: function (e) { if (this._swiped) return; openJob(j); } },
       h('div', { class: 'c-top' },
         h('span', { class: 'c-wo', text: j.wo || 'No TN#' }),
         h('span', { class: 'c-date', text: fmtShort(j.start) })),
@@ -452,22 +593,29 @@
     if (j.wo) loadPhotos(j, photosBox);
   }
 
-  function setPayment(j, status, btn) {
-    btn.disabled = true;
-    btn.textContent = status === 'Paid' ? 'Marking paid...' : 'Moving back...';
-    api('setPayment', { wo: j.wo, status: status }).then(function () {
-      // Move it locally right away; the next refresh confirms it.
+  /** Changes a job's Payment in the sheet, then moves it between the lists here. */
+  function payJob(j, status) {
+    return api('setPayment', { wo: j.wo, status: status }).then(function () {
       if (data) {
         var from = status === 'Paid' ? data.unpaid : data.paid;
         var to = status === 'Paid' ? data.paid : data.unpaid;
         var i = from.indexOf(j);
         if (i !== -1) from.splice(i, 1);
         j.payment = status;
-        to.unshift(j);
+        if (to.indexOf(j) === -1) to.unshift(j);
+        to.sort(function (a, b) { return (b.start ? new Date(b.start) : 0) - (a.start ? new Date(a.start) : 0); });
         save('wo.jobs', data);
       }
-      toast(status === 'Paid' ? j.wo + ' marked paid' : j.wo + ' moved back to unpaid');
+    });
+  }
+
+  function setPayment(j, status, btn) {
+    btn.disabled = true;
+    btn.textContent = status === 'Paid' ? 'Marking paid...' : 'Moving back...';
+    payJob(j, status).then(function () {
       closePanel();
+      if (status === 'Paid') celebrate('Marked paid');
+      else toast(j.wo + ' moved back to unpaid');
       paintBar(); paintList();
     }, function (err) {
       toast(err.message, true);
@@ -698,6 +846,17 @@
     if (!initial.length) setTimeout(function () { input.click(); }, 250);
   }
 
+  function segPick(options, get, set) {
+    var seg = h('div', { class: 'seg' });
+    (function paint() {
+      clear(seg);
+      options.forEach(function (o) {
+        seg.appendChild(h('button', { class: get() === o[0] ? 'on' : '', onclick: function () { set(o[0]); paint(); } }, o[1]));
+      });
+    })();
+    return seg;
+  }
+
   // ------------------------------------------------------- settings
   function openSettings() {
     var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -711,6 +870,12 @@
         installEvt ? h('button', { class: 'row-btn', onclick: doInstall }, icon('download'), 'Install Work Orders')
           : isIOS ? iosSteps()
           : h('p', { class: 'note', text: 'In Chrome, tap the menu (three dots), then Install app or Add to Home screen.' })),
+      h('div', { class: 'sect' }, h('h3', { text: 'Theme' }), segPick([['gold', 'Nanoe Gold'], ['blue', 'Classic Blue']], accent,
+        function (v) { save('wo.accent', v); applyTheme(); paintBar(); paintList(); })),
+      h('div', { class: 'sect' }, h('h3', { text: 'Swipe to mark paid' }), segPick([['on', 'On'], ['off', 'Off']],
+        function () { return load('wo.swipe', true) ? 'on' : 'off'; },
+        function (v) { save('wo.swipe', v === 'on'); paintList(); }),
+        h('p', { class: 'note', style: 'margin-top:10px', text: 'Swipe an unpaid job to the right to mark it paid. You get a few seconds to Undo.' })),
       h('div', { class: 'sect' }, h('h3', { text: 'Appearance' }), (function () {
         var seg = h('div', { class: 'seg' });
         function paint() {

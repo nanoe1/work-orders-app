@@ -14,7 +14,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="app.css">
-<script>try{var t=JSON.parse(localStorage.getItem('wo.theme')||'"system"');if(t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');}catch(e){}</script>
+<script>try{var t=JSON.parse(localStorage.getItem('wo.theme')||'"system"');if(t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');if(JSON.parse(localStorage.getItem('wo.accent')||'"gold"')==='gold')document.documentElement.classList.add('gold');}catch(e){}</script>
 </head>
 <body>
 <div id="app"></div>
