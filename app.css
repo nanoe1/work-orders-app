@@ -302,3 +302,19 @@ html.gold .done-box .dc, html.gold .done-box .dk { stroke: #C9A030; }
 #toast.act { display: flex; align-items: center; gap: 14px; pointer-events: auto; }
 #toast .t-act { color: #FCD34D; font-weight: 800; text-transform: uppercase; font-size: 13px; letter-spacing: .04em; padding: 2px 4px; }
 html:not(.gold) #toast .t-act { color: #93C5FD; }
+
+/* Job notes */
+.note-in { width: 100%; border: 1px solid #CBD5E1; border-radius: 12px; padding: 12px; font: inherit; font-size: 15px; color: var(--ink);
+  background: var(--card); resize: vertical; min-height: 84px; outline: none; display: block; }
+.note-in:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.note-row { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 10px; }
+.note-st { font-size: 12.5px; color: var(--muted); margin-right: auto; }
+.note-save { padding: 9px 16px; border-radius: 10px; background: var(--accent-bg); color: var(--accent-ink); font-weight: 750; font-size: 14px; }
+.note-save:disabled { background: var(--line); color: var(--muted); }
+.c-note { display: flex; align-items: center; gap: 6px; margin-top: 7px; padding: 6px 9px; border-radius: 8px; background: var(--accent-soft);
+  color: var(--accent-soft-ink); font-size: 12.5px; font-weight: 600; }
+.c-note span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-note svg { width: 15px; height: 15px; flex: none; }
+html.dark .note-in { border-color: #2A3140; }
+/* White text on green and red buttons in every theme */
+.btn.green, .btn.danger { color: #fff; text-shadow: none !important; }

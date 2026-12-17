@@ -26,6 +26,7 @@
     grid: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     paid: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/>',
+    note: '<path d="M4 4h12l4 4v12H4z"/><path d="M8 11h8M8 15h5"/>',
     unlink: '<path d="M18.8 13.4l1.4-1.4a5 5 0 0 0-7.1-7.1l-1.4 1.4"/><path d="M5.2 10.6L3.8 12a5 5 0 0 0 7.1 7.1l1.4-1.4"/><path d="M8 2v3M2 8h3M16 22v-3M22 16h-3"/>',
   };
   function icon(name) {
@@ -332,7 +333,7 @@
 
   function matches(j, q) {
     if (!q) return true;
-    var hay = [j.wo, j.store, j.address, j.problemCode, j.description, j.serial].join(' ').toLowerCase();
+    var hay = [j.wo, j.store, j.address, j.problemCode, j.description, j.serial, j.note || ''].join(' ').toLowerCase();
     return q.toLowerCase().split(/\s+/).every(function (w) { return hay.indexOf(w) !== -1; });
   }
 
@@ -536,7 +537,8 @@
       j.problemCode ? h('div', { class: 'c-code', text: j.problemCode }) : null,
       h('div', { class: 'c-meta' }, icon('pin'), h('span', { class: 'addr', text: j.address || 'No address' }),
         j.photos ? [icon('image'), h('span', { text: j.photos })] : null),
-      j.review ? h('div', { class: 'c-flag', text: j.review }) : null);
+      j.review ? h('div', { class: 'c-flag', text: j.review }) : null,
+      j.note ? h('div', { class: 'c-note' }, icon('note'), h('span', { text: j.note.split('\n')[0] })) : null);
   }
 
   // ------------------------------------------------------- panels
@@ -584,6 +586,7 @@
         field('Address', j.address),
         field('Serial #', j.serial),
         field('Problem description', j.description)),
+      j.wo ? notesBox(j) : null,
       h('div', { class: 'sect' }, h('h3', { text: 'Job photos' }), photosBox),
     ];
     var payBtn = h('button', { class: 'btn' + (paid ? ' ghost' : ' green') },
@@ -607,6 +610,32 @@
         save('wo.jobs', data);
       }
     });
+  }
+
+  function notesBox(j) {
+    var ta = h('textarea', { class: 'note-in', rows: 3, maxlength: 5000,
+      placeholder: 'Add a note: parts needed, return visit, who you talked to...' });
+    ta.value = j.note || '';
+    var status = h('span', { class: 'note-st' });
+    var btn = h('button', { class: 'note-save', text: 'Save note' });
+    var row = h('div', { class: 'note-row' + (j.note ? '' : ' hidden') }, status, btn);
+    var sync = function () { btn.disabled = ta.value.trim() === (j.note || '').trim(); };
+    ta.addEventListener('input', function () { row.classList.remove('hidden'); status.textContent = ''; sync(); });
+    btn.onclick = function () {
+      var val = ta.value.replace(/\s+$/, '');
+      btn.disabled = true; btn.textContent = 'Saving...';
+      api('setNote', { wo: j.wo, note: val }).then(function () {
+        j.note = val; save('wo.jobs', data);
+        btn.textContent = 'Save note'; status.textContent = val ? 'Saved just now' : 'Note removed';
+        try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) {}
+        paintList();
+      }, function (err) {
+        btn.textContent = 'Save note'; sync();
+        toast(/Unknown request/.test(err.message) ? 'Notes need the newest sheet script. Ask whoever set up your sheet to update it.' : err.message, true);
+      });
+    };
+    sync();
+    return h('div', { class: 'sect' }, h('h3', { text: 'Notes' }), ta, row);
   }
 
   function setPayment(j, status, btn) {
