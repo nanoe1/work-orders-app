@@ -98,6 +98,11 @@
     if (s < 86400) return Math.round(s / 3600) + ' hr ago';
     return fmtDay(new Date(ms).toISOString());
   }
+  function todayText() {
+    var d = new Date();
+    return ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getDay()] + ', ' +
+      MONTHS[d.getMonth()] + ' ' + d.getDate();
+  }
   function mb(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
 
   // ------------------------------------------------------- saved settings
@@ -110,6 +115,19 @@
   var query = '';
   var loading = false;
   var installEvt = null;
+
+  // ------------------------------------------------------- appearance
+  var darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function theme() { return load('wo.theme', 'system'); }
+  function applyTheme() {
+    var t = theme();
+    var dark = t === 'dark' || (t === 'system' && darkQuery && darkQuery.matches);
+    document.documentElement.classList.toggle('dark', !!dark);
+    var meta = document.querySelector('meta[name=theme-color]');
+    if (meta) meta.setAttribute('content', dark ? '#000000' : '#0F172A');
+  }
+  if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener('change', applyTheme);
+  applyTheme();
 
   // ------------------------------------------------------- talking to the sheet
   function api(action, params, conf) {
@@ -235,7 +253,7 @@
     $bar.appendChild(h('div', { class: 'bar-row' },
       h('div', { style: 'flex:1;min-width:0' },
         h('h1', { text: 'Work Orders' }),
-        h('div', { class: 'sub', text: cfg ? cfg.sheet : '' })),
+        h('div', { class: 'sub', text: todayText() })),
       h('button', { class: 'icon-btn' + (loading ? ' spin' : ''), 'aria-label': 'Refresh', onclick: refresh }, icon('refresh')),
       h('button', { class: 'icon-btn', 'aria-label': 'Settings', onclick: openSettings }, icon('gear'))));
     $bar.appendChild(h('div', { class: 'tabs' },
@@ -345,7 +363,7 @@
     var svg = '<svg viewBox="0 0 ' + W + ' ' + (H + 22) + '" class="chart" role="img" aria-label="Jobs per week">';
     weeks.forEach(function (w, i) {
       var bh = Math.round((w.n / max) * (H - 18)); var x = gap + i * (bw + gap); var y = H - bh;
-      svg += '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + Math.max(bh, 2) + '" rx="4" fill="' + (i === 7 ? '#2563EB' : '#93C5FD') + '"/>';
+      svg += '<rect class="' + (i === 7 ? 'now' : 'past') + '" x="' + x + '" y="' + y + '" width="' + bw + '" height="' + Math.max(bh, 2) + '" rx="4" fill="' + (i === 7 ? '#2563EB' : '#93C5FD') + '"/>';
       if (w.n) svg += '<text x="' + (x + bw / 2) + '" y="' + (y - 5) + '" text-anchor="middle" class="cv">' + w.n + '</text>';
       svg += '<text x="' + (x + bw / 2) + '" y="' + (H + 16) + '" text-anchor="middle" class="cl">' + MONTHS[w.start.getMonth()] + ' ' + w.start.getDate() + '</text>';
     });
@@ -478,7 +496,7 @@
         else box.appendChild(h('div', { class: 'grid' }, list.map(function (p) { return thumb(j, p, photos, paint); })));
       });
     }
-    api('photos', { wo: j.wo }).then(function (list) { photos = list; paint(); },
+    api('photos', { wo: j.wo }).then(function (list) { photos = Array.isArray(list) ? list : []; paint(); },
       function (err) { clear(box); box.appendChild(h('p', { class: 'ph-none', text: err.message })); paint(); });
   }
 
@@ -693,6 +711,19 @@
         installEvt ? h('button', { class: 'row-btn', onclick: doInstall }, icon('download'), 'Install Work Orders')
           : isIOS ? iosSteps()
           : h('p', { class: 'note', text: 'In Chrome, tap the menu (three dots), then Install app or Add to Home screen.' })),
+      h('div', { class: 'sect' }, h('h3', { text: 'Appearance' }), (function () {
+        var seg = h('div', { class: 'seg' });
+        function paint() {
+          clear(seg);
+          [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].forEach(function (o) {
+            seg.appendChild(h('button', { class: theme() === o[0] ? 'on' : '', onclick: function () {
+              save('wo.theme', o[0]); applyTheme(); paint();
+            } }, o[1]));
+          });
+        }
+        paint();
+        return seg;
+      })(), h('p', { class: 'note', style: 'margin-top:10px', text: 'Dark uses true black, which saves battery on most newer phones. System follows your phone\'s setting.' })),
       h('div', { class: 'sect' }, h('h3', { text: 'This phone' }),
         h('button', { class: 'row-btn', onclick: function () { closePanel(); refresh(); } }, icon('refresh'), 'Refresh jobs'),
         h('button', { class: 'row-btn red', onclick: function () {
