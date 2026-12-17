@@ -1,8 +1,8 @@
 // Work Orders app: keeps the app opening fast (even with weak signal) and
 // receives screenshots from Android's Share menu.
-const VERSION = 'wo-v2';
+const VERSION = 'wo-v3';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/logo.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

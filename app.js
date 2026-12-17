@@ -159,7 +159,7 @@
     clear($app);
     var input = h('input', { placeholder: 'Paste your connect link', autocomplete: 'off' });
     $app.appendChild(h('div', { class: 'hero' },
-      h('img', { class: 'logo', src: 'icons/icon-192.png', alt: '' }),
+      h('img', { class: 'logo', src: 'icons/logo.png', alt: 'Nanoe Services' }),
       h('h1', { text: 'Work Orders' }),
       h('p', { text: 'Snap or share your ServiceChannel screenshots and they land in your own Work Orders Google Sheet. Track unpaid jobs, mark them paid, and keep before and after photos with each job.' }),
       h('p', null, h('b', { text: 'Connect your sheet' })),

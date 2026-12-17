@@ -139,7 +139,7 @@ svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width:
 
 /* Connect / settings */
 .hero { padding: calc(var(--top) + 56px) 24px 40px; max-width: 520px; margin: 0 auto; }
-.logo { width: 72px; height: 72px; border-radius: 18px; display: block; box-shadow: 0 8px 24px rgba(15,23,42,.2); }
+.logo { height: 150px; width: auto; display: block; filter: drop-shadow(0 10px 22px rgba(15,23,42,.28)); }
 .hero h1 { color: var(--ink); font-size: 28px; margin: 22px 0 8px; letter-spacing: -.02em; }
 .hero p { line-height: 1.5; margin: 0 0 14px; }
 .steps { padding-left: 20px; line-height: 1.6; margin: 0 0 22px; }
