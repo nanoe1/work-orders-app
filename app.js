@@ -250,7 +250,7 @@
     loading = true; paintBar();
     if (!data) paintList();   // show the loading shimmer right away
     api('jobs').then(function (d) {
-      data = { unpaid: d.unpaid || [], paid: d.paid || [], at: Date.now() };
+      data = { unpaid: d.unpaid || [], paid: d.paid || [], share: typeof d.share === 'number' ? d.share : 0, at: Date.now() };
       save('wo.jobs', data);
     }, function (err) { toast(err.message, true); })
       .then(function () { loading = false; renderHome(); });
@@ -392,14 +392,15 @@
 
   /** Numbers on the dashboard tiles roll up from 0 the first time new data shows. */
   var countedAt = 0;
-  function countUp(el, to) {
-    if (!data || countedAt === data.at || !window.requestAnimationFrame) { el.textContent = to; return; }
+  function countUp(el, to, fmt) {
+    fmt = fmt || function (n) { return n; };
+    if (!data || countedAt === data.at || !window.requestAnimationFrame) { el.textContent = fmt(to); return; }
     var t0 = null, dur = 650;
-    el.textContent = '0';
+    el.textContent = fmt(0);
     requestAnimationFrame(function step(t) {
       if (t0 === null) t0 = t;
       var p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
-      el.textContent = Math.round(to * e);
+      el.textContent = fmt(Math.round(to * e));
       if (p < 1) requestAnimationFrame(step);
     });
   }
@@ -439,6 +440,7 @@
       return h(onTap ? 'button' : 'div', { class: 'tile', style: '--c:' + color, onclick: onTap || null },
         h('div', { class: 't-label', text: label }), num, h('div', { class: 't-sub', text: sub }));
     };
+    if (load('wo.money', false)) $list.appendChild(moneyBox(now));
     $list.appendChild(h('div', { class: 'tiles' },
       tile('OPEN JOBS', data.unpaid.length, data.paid.length + ' paid jobs on file', 'var(--accent)', function () { setTab('unpaid'); }),
       tile('NEW THIS WEEK', newWeek, 'Since ' + MONTHS[weekStart.getMonth()] + ' ' + weekStart.getDate(), '#6366F1'),
@@ -483,6 +485,52 @@
       }) : h('p', { class: 'note', text: 'No jobs yet.' })));
     if (data.at) $list.appendChild(h('div', { class: 'stamp', text: 'Updated ' + ago(data.at) }));
     countedAt = data.at;
+  }
+
+  function money(n) { return '$' + Math.round(n).toLocaleString('en-US'); }
+
+  /** Profit earned from paid jobs (NTE x your % from the sheet), by month / year / all time. */
+  function moneyBox(now) {
+    var all = data.unpaid.concat(data.paid);
+    var share = function (j) { return typeof j.nte === 'number' ? j.nte * (data.share || 0) : null; };
+    var sum = function (list) { return list.reduce(function (t, j) { return t + (share(j) || 0); }, 0); };
+    var noNte = all.filter(function (j) { return j.wo && share(j) === null; }).length;
+    var paidJobs = data.paid.filter(function (j) { return j.start; });
+    var period = load('wo.moneyPeriod', 'month');
+    var from = period === 'month' ? new Date(now.getFullYear(), now.getMonth(), 1)
+      : period === 'year' ? new Date(now.getFullYear(), 0, 1) : new Date(0);
+    var earned = sum(paidJobs.filter(function (j) { return new Date(j.start) >= from; }));
+    var periodText = period === 'month'
+      ? ['January','February','March','April','May','June','July','August','September','October','November','December'][now.getMonth()] + ' ' + now.getFullYear()
+      : period === 'year' ? String(now.getFullYear()) : 'All time';
+
+    var months = [];
+    for (var i = 5; i >= 0; i--) months.push({ m: new Date(now.getFullYear(), now.getMonth() - i, 1), v: 0 });
+    paidJobs.forEach(function (j) { var d = new Date(j.start); months.forEach(function (x) {
+      if (d.getFullYear() === x.m.getFullYear() && d.getMonth() === x.m.getMonth()) x.v += share(j) || 0; }); });
+    var max = Math.max(1, Math.max.apply(null, months.map(function (x) { return x.v; })));
+    var W = 320, H = 110, gap = 14, bw = (W - gap * 7) / 6;
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + (H + 34) + '" class="chart" role="img" aria-label="Profit by month">';
+    months.forEach(function (x, i) {
+      var bh = Math.round((x.v / max) * (H - 4)); var bx = gap + i * (bw + gap); var y = H - bh + 14;
+      svg += '<rect class="' + (i === 5 ? 'now' : 'past') + '" x="' + bx + '" y="' + y + '" width="' + bw + '" height="' + Math.max(bh, 2) + '" rx="4"/>';
+      if (x.v) svg += '<text x="' + (bx + bw / 2) + '" y="' + (y - 5) + '" text-anchor="middle" class="cv">' + (x.v >= 1000 ? '$' + (x.v / 1000).toFixed(1) + 'k' : money(x.v)) + '</text>';
+      svg += '<text x="' + (bx + bw / 2) + '" y="' + (H + 30) + '" text-anchor="middle" class="cl">' + MONTHS[x.m.getMonth()] + '</text>';
+    });
+    svg += '</svg>';
+    var chart = document.createElement('div'); chart.innerHTML = svg;
+
+    var num = h('div', { class: 'm-num' });
+    countUp(num, Math.round(earned), money);
+    var pills = h('div', { class: 'm-pills' }, [['month', 'Month'], ['year', 'Year'], ['all', 'All time']].map(function (o) {
+      return h('button', { class: period === o[0] ? 'on' : '', onclick: function () { save('wo.moneyPeriod', o[0]); countedAt = 0; paintList(); } }, o[1]);
+    }));
+    return h('div', { class: 'sect money' },
+      h('h3', { text: 'Earnings' }),
+      h('div', { class: 'm-hero' }, h('div', { class: 'm-label', text: 'PROFIT EARNED' }), num,
+        h('div', { class: 'm-period', text: periodText }), pills),
+      h('div', { class: 'm-label', style: 'margin:16px 0 2px', text: 'PROFIT BY MONTH' }), chart,
+      noNte ? h('p', { class: 'm-fine', text: noNte + (noNte === 1 ? ' job' : ' jobs') + ' without an NTE ' + (noNte === 1 ? 'isn\'t' : 'aren\'t') + ' included.' }) : null);
   }
 
   function card(j) {
@@ -898,6 +946,10 @@
           : h('p', { class: 'note', text: 'In Chrome, tap the menu (three dots), then Install app or Add to Home screen.' })),
       h('div', { class: 'sect' }, h('h3', { text: 'Theme' }), segPick([['gold', 'Nanoe Gold'], ['blue', 'Classic Blue']], accent,
         function (v) { save('wo.accent', v); applyTheme(); paintBar(); paintList(); })),
+      h('div', { class: 'sect' }, h('h3', { text: 'Show earnings' }), segPick([['on', 'On'], ['off', 'Off']],
+        function () { return load('wo.money', false) ? 'on' : 'off'; },
+        function (v) { save('wo.money', v === 'on'); countedAt = 0; paintList(); }),
+        h('p', { class: 'note', style: 'margin-top:10px', text: 'Shows your profit earned at the top of the Dashboard, using the NTE and the % in your own sheet. Off keeps your pay private.' })),
       h('div', { class: 'sect' }, h('h3', { text: 'Swipe to mark paid' }), segPick([['on', 'On'], ['off', 'Off']],
         function () { return load('wo.swipe', true) ? 'on' : 'off'; },
         function (v) { save('wo.swipe', v === 'on'); paintList(); }),
