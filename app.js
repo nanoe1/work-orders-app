@@ -242,7 +242,9 @@
       h('button', { class: 'tab' + (tab === 'unpaid' ? ' on' : ''), onclick: function () { tab = 'unpaid'; paintBar(); paintList(); } },
         'Unpaid', h('span', { class: 'n', text: un })),
       h('button', { class: 'tab' + (tab === 'paid' ? ' on' : ''), onclick: function () { tab = 'paid'; paintBar(); paintList(); } },
-        'Paid', h('span', { class: 'n', text: pd }))));
+        'Paid', h('span', { class: 'n', text: pd })),
+      h('button', { class: 'tab' + (tab === 'dash' ? ' on' : ''), onclick: function () { tab = 'dash'; paintBar(); paintList(); } },
+        'Dashboard')));
   }
 
   function matches(j, q) {
@@ -254,6 +256,7 @@
   function paintList() {
     if (!$list) return;
     clear($list);
+    if (tab === 'dash') return paintDash();
     var search = h('input', { type: 'search', placeholder: 'Search TN#, store, address...', value: query, enterkeyhint: 'search' });
     search.addEventListener('input', function () { query = search.value; paintCards(); });
     $list.appendChild(h('div', { class: 'search' }, icon('search'), search));
@@ -293,6 +296,76 @@
       rows.forEach(function (j) { $cards.appendChild(card(j)); });
     }
     paintCards();
+  }
+
+  // ------------------------------------------------------- dashboard
+  function startOfWeek(d) {           // Monday 12:00 AM, like the sheet's dashboard
+    var x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+    return x;
+  }
+  function paintDash() {
+    if (!data) {
+      $list.appendChild(h('div', { class: 'empty' }, h('b', { text: loading ? 'Loading your jobs...' : 'No jobs loaded yet' })));
+      return;
+    }
+    var all = data.unpaid.concat(data.paid).filter(function (j) { return j.wo; });
+    var now = new Date();
+    var weekStart = startOfWeek(now);
+    var monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    var when = function (j) { return j.start ? new Date(j.start) : null; };
+    var count = function (f) { return all.filter(f).length; };
+    var newWeek = count(function (j) { var d = when(j); return d && d >= weekStart; });
+    var newMonth = count(function (j) { var d = when(j); return d && d >= monthStart; });
+    var review = count(function (j) { return !!j.review; });
+
+    var tile = function (label, value, sub, color, onTap) {
+      return h(onTap ? 'button' : 'div', { class: 'tile', style: '--c:' + color, onclick: onTap || null },
+        h('div', { class: 't-label', text: label }), h('div', { class: 't-num', text: value }), h('div', { class: 't-sub', text: sub }));
+    };
+    $list.appendChild(h('div', { class: 'tiles' },
+      tile('OPEN JOBS', data.unpaid.length, data.paid.length + ' paid jobs on file', '#3B82F6', function () { tab = 'unpaid'; paintBar(); paintList(); }),
+      tile('NEW THIS WEEK', newWeek, 'Since ' + MONTHS[weekStart.getMonth()] + ' ' + weekStart.getDate(), '#6366F1'),
+      tile('THIS MONTH', newMonth, 'Jobs in ' + ['January','February','March','April','May','June','July','August','September','October','November','December'][now.getMonth()], '#10B981'),
+      tile('NEEDS REVIEW', review, review ? 'Check the red rows' : 'All clear', review ? '#C5221F' : '#94A3B8',
+        review ? function () { tab = 'unpaid'; query = 'needs review'; paintBar(); paintList(); } : null)));
+
+    // Jobs per week, last 8 weeks
+    var weeks = [];
+    for (var i = 7; i >= 0; i--) { var w = new Date(weekStart); w.setDate(w.getDate() - 7 * i); weeks.push({ start: w, n: 0 }); }
+    all.forEach(function (j) {
+      var d = when(j); if (!d) return;
+      for (var k = weeks.length - 1; k >= 0; k--) {
+        var end = new Date(weeks[k].start); end.setDate(end.getDate() + 7);
+        if (d >= weeks[k].start && d < end) { weeks[k].n++; break; }
+      }
+    });
+    var max = Math.max(1, Math.max.apply(null, weeks.map(function (w) { return w.n; })));
+    var W = 320, H = 150, gap = 10, bw = (W - gap * 9) / 8;
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + (H + 22) + '" class="chart" role="img" aria-label="Jobs per week">';
+    weeks.forEach(function (w, i) {
+      var bh = Math.round((w.n / max) * (H - 18)); var x = gap + i * (bw + gap); var y = H - bh;
+      svg += '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + Math.max(bh, 2) + '" rx="4" fill="' + (i === 7 ? '#2563EB' : '#93C5FD') + '"/>';
+      if (w.n) svg += '<text x="' + (x + bw / 2) + '" y="' + (y - 5) + '" text-anchor="middle" class="cv">' + w.n + '</text>';
+      svg += '<text x="' + (x + bw / 2) + '" y="' + (H + 16) + '" text-anchor="middle" class="cl">' + MONTHS[w.start.getMonth()] + ' ' + w.start.getDate() + '</text>';
+    });
+    svg += '</svg>';
+    var chartBox = h('div', { class: 'sect' }, h('h3', { text: 'Jobs per week' }));
+    var holder = document.createElement('div'); holder.innerHTML = svg; chartBox.appendChild(holder);
+    $list.appendChild(chartBox);
+
+    // Recent jobs
+    var recent = all.filter(function (j) { return j.start; })
+      .sort(function (a, b) { return new Date(b.start) - new Date(a.start); }).slice(0, 8);
+    $list.appendChild(h('div', { class: 'sect' }, h('h3', { text: 'Recent jobs' }),
+      recent.length ? recent.map(function (j) {
+        return h('button', { class: 'recent', onclick: function () { openJob(j); } },
+          h('span', { class: 'r-date', text: fmtShort(j.start) }),
+          h('span', { class: 'r-main' }, h('span', { class: 'r-store', text: j.store || j.wo }),
+            h('span', { class: 'r-code', text: String(j.problemCode || '').replace(/\s*·.*$/, '') })),
+          h('span', { class: 'pill ' + (j.payment === 'Paid' ? 'Paid' : 'Unpaid'), text: j.payment === 'Paid' ? 'Paid' : 'Unpaid' }));
+      }) : h('p', { class: 'note', text: 'No jobs yet.' })));
+    if (data.at) $list.appendChild(h('div', { class: 'stamp', text: 'Updated ' + ago(data.at) }));
   }
 
   function card(j) {
