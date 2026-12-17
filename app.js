@@ -583,7 +583,7 @@
     openPanel('Settings', [
       h('div', { class: 'sect' }, h('h3', { text: 'Connected sheet' }),
         h('div', { class: 'kv' }, h('span', { text: 'Sheet' }), h('span', { text: cfg.sheet })),
-        h('div', { class: 'kv' }, h('span', { text: 'Google account' }), h('span', { text: cfg.email || '' })),
+        cfg.email ? h('div', { class: 'kv' }, h('span', { text: 'Google account' }), h('span', { text: cfg.email })) : null,
         h('div', { class: 'kv' }, h('span', { text: 'Last updated' }), h('span', { text: data && data.at ? ago(data.at) : 'Never' }))),
       standalone ? null : h('div', { class: 'sect' }, h('h3', { text: 'Install the app' }),
         installEvt ? h('button', { class: 'row-btn', onclick: doInstall }, icon('download'), 'Install Work Orders')
